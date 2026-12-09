@@ -1,0 +1,23 @@
+# Python venv used by bridge/ (Piper TTS) — never commit it.
+.venv-tts310/
+__pycache__/
+*.pyc
+
+# Piper voice models (63 MB each). Fetch with bridge/install.sh, don't commit.
+voices/
+
+# Xcode build output / derived data
+build/
+DerivedData/
+*.xcresult
+
+# The generated project is committed on purpose so the repo opens without
+# xcodegen. Keep the broken pre-XcodeGen copy out of history.
+HermesWatch/broken-xcodeproj.bak/
+
+.DS_Store
+
+# Generated locally — the gateway key and any downloaded voice models
+ConfigSecrets.swift
+.venv-tts*/
+voices/
