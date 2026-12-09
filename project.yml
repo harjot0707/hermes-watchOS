@@ -1,0 +1,146 @@
+# XcodeGen spec for the Hermes Watch companion app.
+# Regenerate the project with:  xcodegen generate
+#
+# Structure note: the pre-existing folders keep their historical names
+# ("HermesWatch Watch App" / "HermesWatch WatchKit Extension"), but they are
+# compiled into ONE watchOS application target — which is how SwiftUI watch
+# apps have worked since watchOS 7. The old WatchKit-extension plumbing
+# (ExtensionDelegate.swift, the extension Info.plist, the .entitlements and the
+# com.apple.watchkit bundle layout) is deliberately excluded from the target.
+
+name: HermesWatch
+
+options:
+  bundleIdPrefix: com.hs
+  createIntermediateGroups: true
+  minimumXcodeGenVersion: "2.38.0"
+  deploymentTarget:
+    watchOS: "10.0"
+
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    CODE_SIGN_STYLE: Automatic
+    # Personal Team — free provisioning, 7-day builds. Replace with your own.
+    DEVELOPMENT_TEAM: "86W24C2684"
+    ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+    SWIFT_STRICT_CONCURRENCY: minimal
+
+targets:
+  HermesPhone:
+    type: application
+    platform: iOS
+    sources:
+      - path: "HermesWatch/Phone"
+      # The phone reuses the same endpoint and secret configuration as the watch.
+      - path: "HermesWatch/HermesWatch WatchKit Extension/Models/Config.swift"
+      - path: "HermesWatch/HermesWatch WatchKit Extension/Models/ConfigSecrets.swift"
+    settings:
+      base:
+        PRODUCT_NAME: HermesPhone
+        PRODUCT_BUNDLE_IDENTIFIER: com.hs.hermes
+        GENERATE_INFOPLIST_FILE: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1"
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait"
+    info:
+      path: "HermesWatch/Phone/Info.plist"
+      properties:
+        CFBundleDisplayName: Hermes
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "10"
+        NSLocalNetworkUsageDescription: Hermes reaches your Hermes gateway on the local network.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: false
+          NSAllowsLocalNetworking: true
+    dependencies:
+      - sdk: WatchConnectivity.framework
+      # NOTE: the watch app is NOT embedded here. It is installed on the watch
+      # directly (as before) and pairs with this app through
+      # WKCompanionAppBundleIdentifier — enough for WatchConnectivity in
+      # development, and it keeps the watch build free of iOS asset rules.
+
+  HermesWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: "HermesWatch/HermesWatch Watch App"
+        excludes:
+          - "Info.plist"
+      - path: "HermesWatch/HermesWatch WatchKit Extension"
+        excludes:
+          - "Info.plist"
+          - "HermesWatchExtension.entitlements"
+          - "ExtensionDelegate.swift"
+          # Legacy screens replaced by the TabView redesign (Talk / Chat / Status).
+          - "Views/PetFaceView.swift"
+          - "Views/PetdexView.swift"
+          - "Views/HermesFaceView.swift"
+          - "Views/ProfileView.swift"
+          - "Views/StatusView.swift"
+          - "Views/TaskQueueView.swift"
+    settings:
+      base:
+        PRODUCT_NAME: HermesWatch
+        PRODUCT_BUNDLE_IDENTIFIER: com.hs.hermes.watch
+        GENERATE_INFOPLIST_FILE: "NO"
+        INFOPLIST_KEY_WKWatchOnly: "YES"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: "NO"
+        TARGETED_DEVICE_FAMILY: "4"
+    info:
+      path: "HermesWatch/HermesWatch Watch App/Info.plist"
+      properties:
+        CFBundleDisplayName: Hermes
+        CFBundleShortVersionString: "1.1"
+        CFBundleVersion: "10"
+        WKApplication: true
+        # Companion app: the iPhone carries it, which is what allows the phone
+        # relay (WatchConnectivity) — and it still runs on its own when the phone
+        # is out of range, talking to the Mac directly over the LAN.
+        WKWatchOnly: false
+        WKCompanionAppBundleIdentifier: com.hs.hermes
+        WKRunsIndependentlyOfCompanionApp: true
+        NSMicrophoneUsageDescription: Hermes listens to your voice commands for the agent.
+        NSSpeechRecognitionUsageDescription: Hermes transcribes your spoken commands to send them to your agent.
+        NSLocalNetworkUsageDescription: Hermes connects to your Hermes gateway on the local network.
+        NSAppTransportSecurity:
+          # Plain HTTP to the LAN gateway/voice bridge only; arbitrary loads off.
+          NSAllowsArbitraryLoads: false
+          NSAllowsLocalNetworking: true
+        WKBackgroundModes:
+          - remote-notification
+          - processing
+          # Lets a spoken reply keep playing when the wrist drops.
+          - audio
+        CFBundleURLTypes:
+          - CFBundleURLName: com.hs.hermes.watch
+            CFBundleURLSchemes:
+              - hermes
+    dependencies:
+      - sdk: WatchKit.framework
+      - sdk: WatchConnectivity.framework
+      # NOTE: watchOS has no Speech framework — SFSpeechRecognizer does not exist on
+      # the watch (linking it fails). Dictation comes from the system keyboard.
+      - sdk: AVFoundation.framework
+      - target: HermesComplications
+        embed: true
+
+  HermesComplications:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - path: "HermesWatch/Complications"
+    settings:
+      base:
+        PRODUCT_NAME: HermesComplications
+        PRODUCT_BUNDLE_IDENTIFIER: com.hs.hermes.watch.complications
+        GENERATE_INFOPLIST_FILE: "NO"
+        SKIP_INSTALL: "YES"
+        TARGETED_DEVICE_FAMILY: "4"
+    info:
+      path: "HermesWatch/Complications/Info.plist"
+      properties:
+        CFBundleDisplayName: Hermes
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
